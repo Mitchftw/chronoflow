@@ -14,15 +14,17 @@ import { JiraService } from "../../services/jira.service";
 import { UpdateService } from "../../services/update.service";
 import { IdleDetectionService } from "../../services/idle-detection.service";
 import { IpcService } from "../../services/ipc.service";
-import { DropletStoreComponent } from "../../droplets/droplet-store.component";
+import { DropletRegistryService } from "../../droplets/droplet-registry.service";
 import { PageHeaderComponent } from "../../components/common/page-header.component";
 import { DialogComponent } from "../../components/common/dialog.component";
+import { RouterLink } from "@angular/router";
+import { MarketplaceIconComponent } from "../marketplace/marketplace-icon.component";
 import type { JiraConnection, DisplayInfo } from "../../../types";
 
 @Component({
   selector: "app-settings",
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [PageHeaderComponent, DropletStoreComponent, DialogComponent],
+  imports: [PageHeaderComponent, DialogComponent, RouterLink, MarketplaceIconComponent],
   host: { class: "block w-full" },
   template: `
     <app-page-header title="Settings" subtitle="Configure your application preferences" />
@@ -49,6 +51,79 @@ import type { JiraConnection, DisplayInfo } from "../../../types";
 
     <div class="grid grid-cols-1 items-start gap-6 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
       <div class="flex min-w-0 flex-col gap-6">
+      <!-- Compact marketplace entry point -->
+      <section
+        class="relative overflow-hidden rounded-2xl border border-primary/25 bg-card/70 p-4 shadow-md transition-all duration-300"
+      >
+        <div
+          class="pointer-events-none absolute inset-0"
+          style="background:
+            radial-gradient(90% 140% at 100% 0%, hsl(var(--primary) / 0.10), transparent 62%)
+          "
+        ></div>
+
+        <div class="relative flex flex-col gap-4 sm:flex-row sm:items-start">
+          <span
+            class="grid size-10 shrink-0 place-items-center rounded-xl border border-primary/20 bg-primary/10 text-primary"
+          >
+            <app-mp-icon name="store" class="size-5" />
+          </span>
+          <div class="min-w-0 flex-1">
+            <div class="text-[8px] font-bold uppercase tracking-[0.14em] text-primary">
+              Marketplace
+            </div>
+            <h2 class="mt-0.5 text-base font-semibold tracking-[-0.015em] text-foreground">
+              Make the notch yours
+            </h2>
+            <p class="mt-1 text-[10px] leading-relaxed text-muted-foreground">
+              Add-ons and accents for the notch. Install what you want, keep the rest out of the way.
+            </p>
+          </div>
+          <a
+            routerLink="/marketplace"
+            class="inline-flex h-8 shrink-0 items-center gap-1.5 self-start rounded-lg bg-primary px-3 text-[10px] font-bold text-primary-foreground shadow-md shadow-primary/25 transition-all hover:brightness-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-card"
+          >
+            Open marketplace
+            <app-mp-icon name="arrow-up-right" class="size-2.5" />
+          </a>
+        </div>
+
+        <div class="relative my-2.5 h-px bg-border/40"></div>
+
+        <div class="relative flex flex-col gap-3 sm:flex-row sm:items-center">
+          <span
+            class="relative grid size-8 shrink-0 place-items-center rounded-full"
+            [style.background]="
+              'conic-gradient(from -90deg, hsl(var(--primary)) 0 51%, hsl(var(--border) / 0.55) 51% 100%)'
+            "
+          >
+            <span class="absolute inset-1 rounded-full bg-card"></span>
+            <span class="relative z-10 font-mono text-[6.5px] font-semibold text-foreground">12:42</span>
+          </span>
+          <div class="min-w-0">
+            <div class="text-[6.5px] font-bold uppercase tracking-[0.12em] text-muted-foreground">
+              Featured add-on
+            </div>
+            <div class="mt-0.5 text-[11px] font-semibold text-foreground">
+              {{ featuredDroplet().name }}
+            </div>
+            <div class="truncate text-[9px] text-muted-foreground">
+              {{ featuredDroplet().tagline }}
+            </div>
+          </div>
+          <div
+            class="flex flex-wrap items-center gap-1.5 text-[8.5px] text-muted-foreground sm:ml-auto sm:flex-nowrap"
+          >
+            <span
+              class="inline-flex h-5 min-w-5 items-center justify-center rounded-md border border-border/65 bg-card/50 px-1 font-mono text-[8px] font-semibold text-foreground"
+            >{{ registry.installedCount() }}</span>
+            <span>add-ons installed</span>
+            <span class="size-0.75 rounded-full bg-muted-foreground/40"></span>
+            <span class="whitespace-nowrap">Timer built in</span>
+          </div>
+        </div>
+      </section>
+
       <section
         class="rounded-2xl border border-border/40 bg-card/65 p-6 shadow-md transition-all duration-300"
       >
@@ -666,16 +741,6 @@ import type { JiraConnection, DisplayInfo } from "../../../types";
         }
       </section>
 
-      <section class="rounded-2xl border border-border/40 bg-card/65 p-6 shadow-md transition-all duration-300">
-        <header class="mb-5 border-b border-border/20 pb-4">
-          <h2 class="text-sm font-bold text-foreground/90">Droplet Store</h2>
-          <p class="mt-1 text-xs leading-relaxed text-muted-foreground">
-            Add-ons for the notch. Install what you want, remove the rest.
-          </p>
-        </header>
-        <app-droplet-store />
-      </section>
-
       </div>
 
       <div class="flex min-w-0 flex-col gap-6">
@@ -976,6 +1041,12 @@ export class SettingsComponent {
   readonly jiraService = inject(JiraService);
   readonly updateService = inject(UpdateService);
   readonly ipcService = inject(IpcService);
+  readonly registry = inject(DropletRegistryService);
+
+  /** Curated highlight shown on the compact marketplace card. */
+  readonly featuredDroplet = computed(
+    () => this.registry.all.find((droplet) => droplet.featured) ?? this.registry.all[0],
+  );
 
   // Connected displays, used by the "Notch screen" picker.
   readonly displays = signal<DisplayInfo[]>([]);

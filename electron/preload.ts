@@ -180,6 +180,11 @@ contextBridge.exposeInMainWorld("electronAPI", {
     },
   },
 
+  notifications: {
+    show: (options: { title: string; body: string }) =>
+      ipcRenderer.invoke("notifications:show", options),
+  },
+
   updater: {
     checkForUpdates: () => ipcRenderer.invoke("updater:check-for-updates"),
     quitAndInstall: () => ipcRenderer.invoke("updater:quit-and-install"),

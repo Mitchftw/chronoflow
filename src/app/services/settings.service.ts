@@ -3,6 +3,7 @@ import { IpcService } from './ipc.service';
 
 export type ThemePreference = 'light' | 'dark' | 'system';
 export type TimerMode = 'draggable' | 'notch';
+export type DropletConfigValue = string | number | boolean;
 
 export interface AppSettings {
   themePreference: ThemePreference;
@@ -26,8 +27,149 @@ export interface AppSettings {
   /** Optional remembered Jira key (e.g. `VERL-12`) that prefills the issue
    *  picker on /vacation. Null = no remembered ticket (user picks each time). */
   defaultVacationIssueKey: string | null;
-  /** Which island droplets are switched on (id → enabled). Missing = default. */
+  /** Installed droplet map (id → installed). True = installed, including
+   *  add-ons that are installed but hidden from the notch. Missing = default. */
   droplets: Record<string, boolean>;
+  /** Whether an installed add-on appears in the notch. Missing = true. */
+  dropletEnabled: Record<string, boolean>;
+  /** Installed non-built-in droplet ids in notch order. */
+  dropletOrder: string[];
+  /** Per-droplet config values, keyed by droplet id then config key. */
+  dropletConfig: Record<string, Record<string, DropletConfigValue>>;
+  /** Active accent pack id. Unknown ids fall back to indigo at read time. */
+  accentPack: string;
+}
+
+export const DEFAULT_ACCENT_PACK = 'indigo';
+
+/** Fresh defaults. Returns new objects so callers can never mutate a shared
+ *  settings template, which would leak between windows and between loads. */
+export function createDefaultSettings(): AppSettings {
+  return {
+    themePreference: 'system',
+    autoStartTimer: true,
+    roundTo15Min: false,
+    idleThresholdMinutes: 5,
+    timerMode: 'draggable',
+    autoUpdate: true,
+    autoHideNotch: false,
+    notchDisplayId: null,
+    defaultVacationHours: 8,
+    dailyGoalHours: 8,
+    defaultVacationIssueKey: null,
+    droplets: {},
+    dropletEnabled: {},
+    dropletOrder: [],
+    dropletConfig: {},
+    accentPack: DEFAULT_ACCENT_PACK,
+  };
+}
+
+const THEME_PREFERENCES: readonly ThemePreference[] = ['light', 'dark', 'system'];
+const TIMER_MODES: readonly TimerMode[] = ['draggable', 'notch'];
+
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function isConfigValue(value: unknown): value is DropletConfigValue {
+  return (
+    typeof value === 'string' ||
+    typeof value === 'boolean' ||
+    (typeof value === 'number' && Number.isFinite(value))
+  );
+}
+
+function stringArray(value: unknown): string[] {
+  if (!Array.isArray(value)) return [];
+  const seen = new Set<string>();
+  for (const entry of value) {
+    if (typeof entry === 'string' && entry.length > 0) seen.add(entry);
+  }
+  return [...seen];
+}
+
+/**
+ * Merge stored settings over the defaults, validating every field. Old settings
+ * objects (before dropletEnabled / dropletOrder / dropletConfig / accentPack
+ * existed) keep their `droplets` map exactly and simply receive the new
+ * defaults. A missing `dropletEnabled[id]` means active, so existing installs
+ * behave exactly as before.
+ */
+export function mergeStoredSettings(
+  stored: Record<string, unknown> | null | undefined,
+  base: AppSettings = createDefaultSettings(),
+): AppSettings {
+  const source = isPlainObject(stored) ? stored : {};
+  const pickBoolean = (key: keyof AppSettings): boolean =>
+    typeof source[key] === 'boolean' ? (source[key] as boolean) : (base[key] as boolean);
+  const pickNumber = (key: keyof AppSettings): number => {
+    const value = source[key];
+    return typeof value === 'number' && Number.isFinite(value) ? value : (base[key] as number);
+  };
+
+  const theme = source['themePreference'];
+  const timerMode = source['timerMode'];
+  const notchDisplayId = source['notchDisplayId'];
+  const vacationKey = source['defaultVacationIssueKey'];
+
+  const droplets: Record<string, boolean> = {};
+  if (isPlainObject(source['droplets'])) {
+    for (const [id, enabled] of Object.entries(source['droplets'])) {
+      if (typeof enabled === 'boolean') droplets[id] = enabled;
+    }
+  }
+
+  const dropletEnabled: Record<string, boolean> = {};
+  if (isPlainObject(source['dropletEnabled'])) {
+    for (const [id, enabled] of Object.entries(source['dropletEnabled'])) {
+      if (typeof enabled === 'boolean') dropletEnabled[id] = enabled;
+    }
+  }
+
+  const dropletConfig: Record<string, Record<string, DropletConfigValue>> = {};
+  if (isPlainObject(source['dropletConfig'])) {
+    for (const [dropletId, values] of Object.entries(source['dropletConfig'])) {
+      if (!isPlainObject(values)) continue;
+      const clean: Record<string, DropletConfigValue> = {};
+      for (const [key, value] of Object.entries(values)) {
+        if (isConfigValue(value)) clean[key] = value;
+      }
+      dropletConfig[dropletId] = clean;
+    }
+  }
+
+  return {
+    themePreference: THEME_PREFERENCES.includes(theme as ThemePreference)
+      ? (theme as ThemePreference)
+      : base.themePreference,
+    autoStartTimer: pickBoolean('autoStartTimer'),
+    roundTo15Min: pickBoolean('roundTo15Min'),
+    idleThresholdMinutes: pickNumber('idleThresholdMinutes'),
+    timerMode: TIMER_MODES.includes(timerMode as TimerMode)
+      ? (timerMode as TimerMode)
+      : base.timerMode,
+    autoUpdate: pickBoolean('autoUpdate'),
+    autoHideNotch: pickBoolean('autoHideNotch'),
+    notchDisplayId:
+      notchDisplayId === null || (typeof notchDisplayId === 'number' && Number.isFinite(notchDisplayId))
+        ? (notchDisplayId as number | null)
+        : base.notchDisplayId,
+    defaultVacationHours: pickNumber('defaultVacationHours'),
+    dailyGoalHours: pickNumber('dailyGoalHours'),
+    defaultVacationIssueKey:
+      vacationKey === null || typeof vacationKey === 'string'
+        ? vacationKey
+        : base.defaultVacationIssueKey,
+    droplets,
+    dropletEnabled,
+    dropletOrder: stringArray(source['dropletOrder']),
+    dropletConfig,
+    accentPack:
+      typeof source['accentPack'] === 'string' && source['accentPack'].length > 0
+        ? source['accentPack']
+        : base.accentPack,
+  };
 }
 
 @Injectable({ providedIn: 'root' })
@@ -44,20 +186,7 @@ export class SettingsService {
   /** Live OS dark-mode preference; updates when the user changes it. */
   readonly systemDark = this._systemDark.asReadonly();
 
-  private readonly _settings = signal<AppSettings>({
-    themePreference: 'system',
-    autoStartTimer: true,
-    roundTo15Min: false,
-    idleThresholdMinutes: 5,
-    timerMode: 'draggable',
-    autoUpdate: true,
-    autoHideNotch: false,
-    notchDisplayId: null,
-    defaultVacationHours: 8,
-    dailyGoalHours: 8,
-    defaultVacationIssueKey: null,
-    droplets: {},
-  });
+  private readonly _settings = signal<AppSettings>(createDefaultSettings());
 
   readonly settings = this._settings.asReadonly();
 
@@ -86,10 +215,10 @@ export class SettingsService {
     try {
       const stored = await this.ipc.getSettings();
       if (stored && Object.keys(stored).length > 0) {
-        this._settings.set({
-          ...this._settings(),
-          ...(stored as Partial<AppSettings>),
-        });
+        // Merge over fresh defaults: every setting the store does not contain
+        // (including new ones from a later app version) gets its default while
+        // stored values, including the existing `droplets` map, are preserved.
+        this._settings.set(mergeStoredSettings(stored));
       }
     } catch (err) {
       console.error('Failed to load settings', err);
@@ -97,10 +226,18 @@ export class SettingsService {
   }
 
   async update(partial: Partial<AppSettings>): Promise<void> {
+    // Never persist `undefined`: a partial update with an explicit undefined
+    // must keep the current value instead of erasing it.
+    const cleaned: Partial<AppSettings> = {};
+    for (const [key, value] of Object.entries(partial)) {
+      if (value !== undefined) {
+        (cleaned as Record<string, unknown>)[key] = value;
+      }
+    }
     const previous = this._settings();
     const previousMode = previous.timerMode;
     this.saveError.set(null);
-    this._settings.update((s) => ({ ...s, ...partial }));
+    this._settings.update((s) => ({ ...s, ...cleaned }));
     try {
       await this.ipc.setSettings('app', { ...this._settings() });
     } catch (err) {

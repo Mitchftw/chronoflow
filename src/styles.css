@@ -50,19 +50,19 @@
     --foreground: 220 22% 96%;
     --card: 230 20% 13%;
     --card-foreground: 220 22% 96%;
-    --primary: 243 82% 68%;
+    --primary: 243 82% 64%;
     --primary-foreground: 0 0% 100%;
     --secondary: 230 17% 18%;
     --secondary-foreground: 220 22% 96%;
     --muted: 230 16% 21%;
     --muted-foreground: 225 14% 74%;
-    --accent: 243 82% 68%;
+    --accent: 243 82% 64%;
     --accent-foreground: 0 0% 100%;
     --destructive: 0 66% 55%;
     --destructive-foreground: 0 0% 100%;
     --border: 230 16% 22%;
     --input: 230 16% 22%;
-    --ring: 243 82% 68%;
+    --ring: 243 82% 64%;
     --shadow-color: 230 60% 2%;
   }
 }

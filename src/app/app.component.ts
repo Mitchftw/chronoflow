@@ -8,7 +8,9 @@ import {
   HostListener,
   OnDestroy,
 } from '@angular/core';
-import { RouterOutlet } from '@angular/router';
+import { RouterOutlet, Router, NavigationEnd } from '@angular/router';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { filter, map } from 'rxjs/operators';
 import { TitleBarComponent } from './components/title-bar/title-bar.component';
 import { SideNavComponent } from './components/side-nav/side-nav.component';
 import { SettingsService } from './services/settings.service';
@@ -17,6 +19,7 @@ import { IdleDetectionService } from './services/idle-detection.service';
 import { TimerService } from './services/timer.service';
 import { DatabaseService } from './services/database.service';
 import { UpdateService } from './services/update.service';
+import { AccentService } from './droplets/accent.service';
 import { IdlePromptComponent } from './components/common/idle-prompt.component';
 import { DialogComponent } from './components/common/dialog.component';
 import { SearchBarComponent, SearchResult } from './components/common/search-bar.component';
@@ -52,7 +55,13 @@ import { pad2, toLocalDate } from './utils/time';
         />
 
         <main class="flex-1 overflow-y-auto select-text">
-          <div class="w-full px-6 pt-8 pb-12">
+          <div
+            class="w-full px-6"
+            [class.pt-5]="isMarketplaceRoute()"
+            [class.pb-0]="isMarketplaceRoute()"
+            [class.pt-8]="!isMarketplaceRoute()"
+            [class.pb-12]="!isMarketplaceRoute()"
+          >
             <router-outlet />
           </div>
         </main>
@@ -102,11 +111,28 @@ import { pad2, toLocalDate } from './utils/time';
 })
 export class AppComponent implements OnDestroy {
   private settings = inject(SettingsService);
+  private readonly router = inject(Router);
+  /** The marketplace owns its page padding so it can sit full-bleed. */
+  protected readonly isMarketplaceRoute = toSignal(
+    this.router.events.pipe(
+      filter((event): event is NavigationEnd => event instanceof NavigationEnd),
+      map((event) => event.urlAfterRedirects.split('?')[0]!.startsWith('/marketplace')),
+    ),
+    {
+      initialValue:
+        this.router.url.split('?')[0]!.startsWith('/marketplace') ||
+        (typeof window !== 'undefined' &&
+          window.location.hash.startsWith('#/marketplace')),
+    },
+  );
   private ipc = inject(IpcService);
   private idleDetection = inject(IdleDetectionService);
   private timerService = inject(TimerService);
   private db = inject(DatabaseService);
   private updateService = inject(UpdateService);
+  /** Applying accents in the root component covers the main window and both
+   *  timer windows, which all boot this component. */
+  private accentService = inject(AccentService);
 
   /** Manual sidebar preference toggled by the user. */
   private readonly manualSideNavCollapsed = signal(false);

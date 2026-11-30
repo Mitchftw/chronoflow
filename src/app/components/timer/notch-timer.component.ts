@@ -1,4 +1,4 @@
-import { Component, ChangeDetectionStrategy, ChangeDetectorRef, input, output, inject, signal, effect, DestroyRef, ElementRef, viewChild } from '@angular/core';
+import { Component, ChangeDetectionStrategy, ChangeDetectorRef, input, output, inject, signal, computed, effect, DestroyRef, ElementRef, viewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { DecimalPipe, NgTemplateOutlet } from '@angular/common';
 import { IpcService } from '../../services/ipc.service';
@@ -9,13 +9,60 @@ import { MediaService } from '../../droplets/media.service';
 import { MediaPanelComponent } from '../../droplets/media-panel.component';
 import { AgentsService } from '../../droplets/agents.service';
 import { AgentsPanelComponent } from '../../droplets/agents-panel.component';
+import { DropletRegistryService } from '../../droplets/droplet-registry.service';
+import { FocusService } from '../../droplets/focus/focus.service';
+import { FocusPanelComponent } from '../../droplets/focus/focus-panel.component';
+import { TodayService } from '../../droplets/today/today.service';
+import { TodayPanelComponent } from '../../droplets/today/today-panel.component';
+import { ScratchpadService } from '../../droplets/scratchpad/scratchpad.service';
+import { ScratchpadPanelComponent } from '../../droplets/scratchpad/scratchpad-panel.component';
+import { BreaksService } from '../../droplets/breaks/breaks.service';
+import { BreaksPanelComponent } from '../../droplets/breaks/breaks-panel.component';
+import { WeekService } from '../../droplets/week/week.service';
+import { WeekPanelComponent } from '../../droplets/week/week-panel.component';
+import { PinnedService } from '../../droplets/pinned/pinned.service';
+import { PinnedPanelComponent } from '../../droplets/pinned/pinned-panel.component';
 
 import { NOTCH_WIDTH, NOTCH_BAR_HEIGHT } from '../../../../electron/utils/notch-dimensions';
+
+type PanelId =
+  | 'media'
+  | 'agents'
+  | 'focus'
+  | 'today'
+  | 'scratchpad'
+  | 'breaks'
+  | 'week'
+  | 'pinned'
+  | 'shelf'
+  | null;
+
+type AddonPanelId = Exclude<PanelId, null>;
+type ChipId = 'media' | 'agents' | 'focus' | 'breaks';
+
+interface ShelfRow {
+  id: AddonPanelId;
+  name: string;
+  status: string;
+}
 
 @Component({
   selector: 'app-notch-timer',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [SearchBarComponent, FormsModule, NgTemplateOutlet, DecimalPipe, MediaPanelComponent, AgentsPanelComponent],
+  imports: [
+    SearchBarComponent,
+    FormsModule,
+    NgTemplateOutlet,
+    DecimalPipe,
+    MediaPanelComponent,
+    AgentsPanelComponent,
+    FocusPanelComponent,
+    TodayPanelComponent,
+    ScratchpadPanelComponent,
+    BreaksPanelComponent,
+    WeekPanelComponent,
+    PinnedPanelComponent,
+  ],
   host: {
     class: 'block transition-[height] duration-300 ease-out motion-reduce:transition-none',
     '[style.width.px]': 'width()',
@@ -39,41 +86,159 @@ import { NOTCH_WIDTH, NOTCH_BAR_HEIGHT } from '../../../../electron/utils/notch-
         (mousedown)="onResizeStart($event, 'right')"
       ></div>
 
-      <!-- Droplet chips (shared by the running and idle rows) -->
-      <ng-template #dropletChips>
-        @if (media.enabled() && media.hasSession()) {
-          <button
-            class="relative flex size-5.5 items-center justify-center overflow-hidden rounded-full border transition-all duration-200 hover:scale-105 active:scale-95 cursor-pointer"
-            [class]="panel() === 'media' ? 'border-primary/60 bg-primary/20' : 'border-white/15 bg-white/5'"
-            (click)="togglePanel('media')"
-            [title]="media.title()"
-            [attr.aria-expanded]="panel() === 'media'"
-            aria-label="Toggle now playing"
-          >
-            @if (media.coverUrl(); as cover) {
-              <img [src]="cover" alt="" class="size-full object-cover" [class.opacity-60]="!media.isPlaying()" />
-            } @else {
-              <svg class="size-3 text-white/70" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M9 19V6l12-3v13M9 19a3 3 0 11-6 0 3 3 0 016 0zm12-3a3 3 0 11-6 0 3 3 0 016 0z" />
-              </svg>
-            }
-          </button>
+      <!-- Droplet icons, shared by the shelf and the compact chips -->
+      <ng-template #dropletIcon let-id>
+        @switch (id) {
+          @case ('media') {
+            <svg class="size-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M9 19V6l12-3v13M9 19a3 3 0 11-6 0 3 3 0 016 0zm12-3a3 3 0 11-6 0 3 3 0 016 0z" />
+            </svg>
+          }
+          @case ('agents') {
+            <svg class="size-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M8 9l3 3-3 3M13 15h3M4 5h16v14H4z" />
+            </svg>
+          }
+          @case ('focus') {
+            <svg class="size-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+              <circle cx="12" cy="12" r="8.5" />
+              <circle cx="12" cy="12" r="3" fill="currentColor" stroke="none" />
+            </svg>
+          }
+          @case ('today') {
+            <svg class="size-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+              <circle cx="12" cy="12" r="8.5" />
+              <path stroke-linecap="round" stroke-linejoin="round" d="M8.5 12.2l2.4 2.4 4.6-4.8" />
+            </svg>
+          }
+          @case ('scratchpad') {
+            <svg class="size-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M6 4h12v16H6zM9 8h6M9 12h6M9 16h4" />
+            </svg>
+          }
+          @case ('breaks') {
+            <svg class="size-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M6 3h9v3a5 5 0 01-1.4 3.5L12 11l-1.6-1.5A5 5 0 019 6V3M6 3v2a4 4 0 004 4h1M15 3v2a4 4 0 01-4 4M4 21h13a3 3 0 003-3v-2H7a3 3 0 00-3 3v2z" />
+            </svg>
+          }
+          @case ('week') {
+            <svg class="size-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M5 20V10M12 20V4M19 20v-6" />
+            </svg>
+          }
+          @case ('pinned') {
+            <svg class="size-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M9 3h6l-1 6 3 3H7l3-3-1-6zM12 12v9" />
+            </svg>
+          }
+          @default {
+            <svg class="size-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+              <rect x="4" y="4" width="6" height="6" rx="1.2" />
+              <rect x="14" y="4" width="6" height="6" rx="1.2" />
+              <rect x="4" y="14" width="6" height="6" rx="1.2" />
+              <rect x="14" y="14" width="6" height="6" rx="1.2" />
+            </svg>
+          }
         }
-        @if (agents.enabled() && agents.hasData()) {
+      </ng-template>
+
+      <!-- Droplet chips (shared by the running and idle rows). At most three,
+           ordered by the marketplace order; the shelf holds the rest. -->
+      <ng-template #dropletChips>
+        @for (chip of chips(); track chip) {
+          @switch (chip) {
+            @case ('media') {
+              <button
+                class="relative flex size-5.5 items-center justify-center overflow-hidden rounded-full border transition-all duration-200 hover:scale-105 active:scale-95 cursor-pointer"
+                [class]="panel() === 'media' ? 'border-primary/60 bg-primary/20' : 'border-white/15 bg-white/5'"
+                (click)="togglePanel('media')"
+                [title]="media.title()"
+                [attr.aria-expanded]="panel() === 'media'"
+                aria-label="Toggle now playing"
+              >
+                @if (media.coverUrl(); as cover) {
+                  <img [src]="cover" alt="" class="size-full object-cover" [class.opacity-60]="!media.isPlaying()" />
+                } @else {
+                  <svg class="size-3 text-white/70" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M9 19V6l12-3v13M9 19a3 3 0 11-6 0 3 3 0 016 0zm12-3a3 3 0 11-6 0 3 3 0 016 0z" />
+                  </svg>
+                }
+              </button>
+            }
+            @case ('agents') {
+              <button
+                class="flex h-5.5 min-w-5.5 items-center justify-center rounded-full border px-1.5 text-[9px] font-bold tabular-nums transition-all duration-200 hover:scale-105 active:scale-95 cursor-pointer"
+                [class]="panel() === 'agents' ? 'border-primary/60 bg-primary/20 text-white' : 'border-white/15 bg-white/5 text-white/80'"
+                (click)="togglePanel('agents')"
+                title="Agent usage (Codex / Claude)"
+                [attr.aria-expanded]="panel() === 'agents'"
+                aria-label="Toggle agent usage"
+              >
+                @if (agents.anyWorking()) {
+                  <span class="mr-1 size-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
+                }
+                @if (agents.peak() > 0 || !agents.anyWorking()) {
+                  {{ agents.peak() | number: '1.0-0' }}%
+                }
+              </button>
+            }
+            @case ('focus') {
+              <button
+                class="flex h-5.5 min-w-5.5 items-center justify-center gap-1 rounded-full border px-1.5 text-[9px] font-bold tabular-nums transition-all duration-200 hover:scale-105 active:scale-95 cursor-pointer"
+                [class]="panel() === 'focus'
+                  ? 'border-primary/60 bg-primary/20 text-white'
+                  : focus.isPaused()
+                    ? 'border-amber-400/30 bg-amber-400/10 text-amber-200'
+                    : 'border-white/15 bg-white/5 text-white/80'"
+                (click)="togglePanel('focus')"
+                [title]="focus.isPaused() ? 'Focus paused' : 'Focus countdown'"
+                [attr.aria-expanded]="panel() === 'focus'"
+                aria-label="Toggle focus timer"
+              >
+                <ng-container *ngTemplateOutlet="dropletIcon; context: { $implicit: 'focus' }" />
+                {{ focus.chipLabel() }}
+              </button>
+            }
+            @case ('breaks') {
+              <button
+                class="flex h-5.5 min-w-5.5 items-center justify-center gap-1 rounded-full border px-1.5 text-[9px] font-bold tabular-nums transition-all duration-200 hover:scale-105 active:scale-95 cursor-pointer"
+                [class]="panel() === 'breaks'
+                  ? 'border-primary/60 bg-primary/20 text-white'
+                  : breaks.due()
+                    ? 'border-primary/50 bg-primary/15 text-primary animate-pulse'
+                    : 'border-amber-400/30 bg-amber-400/10 text-amber-200'"
+                (click)="togglePanel('breaks')"
+                [title]="breaks.due() ? 'Break due' : 'Next break in ' + breaks.remainingLabel()"
+                [attr.aria-expanded]="panel() === 'breaks'"
+                aria-label="Toggle break reminder"
+              >
+                <ng-container *ngTemplateOutlet="dropletIcon; context: { $implicit: 'breaks' }" />
+                {{ breaks.chipLabel() }}
+              </button>
+            }
+          }
+        }
+      </ng-template>
+
+      <!-- Shelf button: reachable whenever any add-on is active in the notch -->
+      <ng-template #shelfButton>
+        @if (registry.order().length > 0) {
           <button
-            class="flex h-5.5 min-w-5.5 items-center justify-center rounded-full border px-1.5 text-[9px] font-bold tabular-nums transition-all duration-200 hover:scale-105 active:scale-95 cursor-pointer"
-            [class]="panel() === 'agents' ? 'border-primary/60 bg-primary/20 text-white' : 'border-white/15 bg-white/5 text-white/80'"
-            (click)="togglePanel('agents')"
-            title="Agent usage (Codex / Claude)"
-            [attr.aria-expanded]="panel() === 'agents'"
-            aria-label="Toggle agent usage"
+            class="flex size-5.5 items-center justify-center rounded-full border transition-all duration-200 hover:scale-105 active:scale-95 cursor-pointer"
+            [class]="panel() !== null
+              ? 'border-primary/60 bg-primary/20 text-white'
+              : 'border-white/15 bg-white/5 text-white/70 hover:bg-white/15 hover:text-white'"
+            (click)="openShelf()"
+            [attr.aria-expanded]="panel() === 'shelf'"
+            aria-label="Add-on shelf"
+            title="All add-ons"
           >
-            @if (agents.anyWorking()) {
-              <span class="mr-1 size-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
-            }
-            @if (agents.peak() > 0 || !agents.anyWorking()) {
-              {{ agents.peak() | number: '1.0-0' }}%
-            }
+            <svg class="size-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+              <rect x="4" y="4" width="6" height="6" rx="1.2" />
+              <rect x="14" y="4" width="6" height="6" rx="1.2" />
+              <rect x="4" y="14" width="6" height="6" rx="1.2" />
+              <rect x="14" y="14" width="6" height="6" rx="1.2" />
+            </svg>
           </button>
         }
       </ng-template>
@@ -114,6 +279,7 @@ import { NOTCH_WIDTH, NOTCH_BAR_HEIGHT } from '../../../../electron/utils/notch-
           <!-- Right: Action Controls -->
           <div class="flex items-center gap-1.5 no-drag">
             <ng-container *ngTemplateOutlet="dropletChips" />
+            <ng-container *ngTemplateOutlet="shelfButton" />
             <button
               class="flex size-5.5 items-center justify-center rounded-full bg-red-500/90 text-white transition-all duration-200 hover:scale-105 active:scale-95 shadow-md shadow-red-500/20 hover:bg-red-500 cursor-pointer"
               (click)="handleStop()"
@@ -163,6 +329,7 @@ import { NOTCH_WIDTH, NOTCH_BAR_HEIGHT } from '../../../../electron/utils/notch-
             <!-- Action Controls -->
             <div class="flex items-center gap-1.5 no-drag shrink-0">
             <ng-container *ngTemplateOutlet="dropletChips" />
+            <ng-container *ngTemplateOutlet="shelfButton" />
               <button
                 class="flex size-5.5 items-center justify-center rounded-full bg-white/5 text-white/70 transition-all duration-200 hover:scale-105 active:scale-95 hover:bg-white/15 hover:text-white cursor-pointer"
                 (click)="expand.emit()"
@@ -191,9 +358,57 @@ import { NOTCH_WIDTH, NOTCH_BAR_HEIGHT } from '../../../../electron/utils/notch-
       <!-- Droplet panels -->
       @if (renderedPanel() && !isStopping() && !dropdownOpen()) {
         <div #panelBody class="mt-1 max-h-[300px] w-full shrink-0 overflow-y-auto overscroll-contain border-t border-white/5 pt-3 pb-3" [attr.inert]="panel() ? null : ''">
+          @if (panelTitle(renderedPanel()); as title) {
+            <div class="mb-2 flex items-center gap-1.5">
+              <button
+                class="flex size-5 items-center justify-center rounded-md text-zinc-400 transition-colors hover:bg-white/10 hover:text-white cursor-pointer"
+                (click)="openShelf()"
+                aria-label="Back to all add-ons"
+                title="All add-ons"
+              >
+                <svg class="size-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7" />
+                </svg>
+              </button>
+              <span class="text-[9px] font-bold uppercase tracking-wider text-zinc-500">{{ title }}</span>
+            </div>
+          }
+
           @switch (renderedPanel()) {
             @case ('media') { <app-media-panel /> }
             @case ('agents') { <app-agents-panel /> }
+            @case ('focus') { <app-focus-panel /> }
+            @case ('today') { <app-today-panel /> }
+            @case ('scratchpad') { <app-scratchpad-panel /> }
+            @case ('breaks') { <app-breaks-panel /> }
+            @case ('week') { <app-week-panel /> }
+            @case ('pinned') { <app-pinned-panel /> }
+            @case ('shelf') {
+              <div class="flex flex-col gap-1">
+                @for (row of shelfRows(); track row.id) {
+                  <button
+                    class="flex w-full items-center gap-2 rounded-lg border border-white/10 bg-white/5 px-2 py-1.5 text-left transition-colors hover:bg-white/10 cursor-pointer"
+                    (click)="openPanel(row.id)"
+                    [attr.aria-label]="row.name + ' add-on'"
+                  >
+                    <span class="flex size-6 shrink-0 items-center justify-center rounded-md border border-white/10 bg-white/5 text-zinc-300">
+                      <ng-container *ngTemplateOutlet="dropletIcon; context: { $implicit: row.id }" />
+                    </span>
+                    <span class="min-w-0 flex-1">
+                      <span class="block truncate text-[10px] font-bold leading-tight text-zinc-100">{{ row.name }}</span>
+                      <span class="block truncate text-[9px] leading-tight text-zinc-500">{{ row.status }}</span>
+                    </span>
+                    <svg class="size-3 shrink-0 text-zinc-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+                      <path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7" />
+                    </svg>
+                  </button>
+                } @empty {
+                  <p class="px-1 py-4 text-center text-[10px] leading-snug text-zinc-500">
+                    No add-ons active yet. Open the Marketplace to turn some on.
+                  </p>
+                }
+              </div>
+            }
           }
         </div>
       }
@@ -236,6 +451,13 @@ export class NotchTimerComponent {
   private changeDetector = inject(ChangeDetectorRef);
   protected media = inject(MediaService);
   protected agents = inject(AgentsService);
+  protected registry = inject(DropletRegistryService);
+  protected focus = inject(FocusService);
+  protected today = inject(TodayService);
+  protected scratchpad = inject(ScratchpadService);
+  protected breaks = inject(BreaksService);
+  protected week = inject(WeekService);
+  protected pinned = inject(PinnedService);
   private settings = inject(SettingsService);
   private lastSettingsSync = 0;
 
@@ -262,6 +484,20 @@ export class NotchTimerComponent {
       observer.observe(body);
       onCleanup(() => observer.disconnect());
     });
+
+    // Hiding or uninstalling the add-on behind an open panel closes the panel.
+    effect(() => {
+      const active = this.registry.order();
+      const current = this.panel();
+      if (current === null) return;
+      if (current === 'shelf') {
+        if (active.length === 0) this.closePanel();
+        return;
+      }
+      if (this.isAddonPanelId(current) && !active.includes(current)) {
+        this.closePanel();
+      }
+    });
   }
 
   private panelBody = viewChild<ElementRef<HTMLElement>>('panelBody');
@@ -282,11 +518,45 @@ export class NotchTimerComponent {
   width = signal(NOTCH_WIDTH);
   height = signal(NOTCH_BAR_HEIGHT);
   isStopping = signal(false);
-  /** Droplet page (media) expanded under the top row. */
-  panel = signal<'media' | 'agents' | null>(null);
-  protected renderedPanel = signal<'media' | 'agents' | null>(null);
+  /** Droplet page expanded under the top row. */
+  panel = signal<PanelId>(null);
+  protected renderedPanel = signal<PanelId>(null);
   dropdownOpen = signal(false);
   stopNote = '';
+
+  /**
+   * Chips follow the marketplace order and are capped at three. Only add-ons
+   * with something live (Media session, Agents data, a running/paused Focus
+   * block, a due-soon/due/snoozed break) get one; the shelf holds the rest.
+   */
+  protected readonly chips = computed<ChipId[]>(() => {
+    const wanted: Record<ChipId, boolean> = {
+      media: this.media.enabled() && this.media.hasSession(),
+      agents: this.agents.enabled() && this.agents.hasData(),
+      focus: this.focus.wantsChip(),
+      breaks: this.breaks.wantsChip(),
+    };
+    const result: ChipId[] = [];
+    for (const id of this.registry.order()) {
+      if (!this.isChipId(id) || !wanted[id]) continue;
+      result.push(id);
+      if (result.length === 3) break;
+    }
+    return result;
+  });
+
+  /** Every active manageable add-on, in marketplace order. */
+  protected readonly shelfRows = computed<ShelfRow[]>(() => {
+    const defs = new Map(this.registry.all.map((def) => [def.id, def]));
+    const rows: ShelfRow[] = [];
+    for (const id of this.registry.order()) {
+      if (!this.isAddonPanelId(id)) continue;
+      const def = defs.get(id);
+      if (!def) continue;
+      rows.push({ id, name: def.name, status: this.addonStatus(id) });
+    }
+    return rows;
+  });
 
   private isResizing = false;
   private startX = 0;
@@ -405,11 +675,117 @@ export class NotchTimerComponent {
 
   private shrinkTimeout: ReturnType<typeof setTimeout> | null = null;
 
-  togglePanel(which: 'media' | 'agents') {
+  togglePanel(which: AddonPanelId) {
     const next = this.panel() === which ? null : which;
     this.panel.set(next);
     if (next) this.renderedPanel.set(next);
     this.syncWindow();
+  }
+
+  /** Open a droplet panel directly (used by the shelf rows). */
+  openPanel(which: AddonPanelId) {
+    this.panel.set(which);
+    this.renderedPanel.set(which);
+    this.syncWindow();
+  }
+
+  /**
+   * Shelf button behavior: open the shelf, return to it from any droplet
+   * panel, and close it when it is already open.
+   */
+  openShelf() {
+    const current = this.panel();
+    const next: PanelId =
+      current === null ? 'shelf' : current === 'shelf' ? null : 'shelf';
+    this.panel.set(next);
+    if (next) this.renderedPanel.set(next);
+    this.syncWindow();
+  }
+
+  /** Close the droplet panel and let the notch shrink back to the bar. */
+  private closePanel() {
+    this.panel.set(null);
+    this.syncWindow();
+  }
+
+  /** Compact header title for the new add-on panels; Media/Agents keep theirs. */
+  protected panelTitle(panel: PanelId): string | null {
+    switch (panel) {
+      case 'focus':
+        return 'Focus';
+      case 'today':
+        return 'Today';
+      case 'scratchpad':
+        return 'Scratchpad';
+      case 'breaks':
+        return 'Breaks';
+      case 'week':
+        return 'Week';
+      case 'pinned':
+        return 'Pinned Issues';
+      default:
+        return null;
+    }
+  }
+
+  private addonStatus(id: AddonPanelId): string {
+    switch (id) {
+      case 'media':
+        return this.media.hasSession() ? this.media.title() : 'Nothing playing';
+      case 'agents': {
+        const sessions = this.agents.sessions().length;
+        if (sessions > 0) {
+          return `${sessions} live session${sessions === 1 ? '' : 's'}`;
+        }
+        if (this.agents.hasData()) {
+          return `Peak usage ${Math.round(this.agents.peak())}%`;
+        }
+        return 'No live sessions';
+      }
+      case 'focus':
+        switch (this.focus.status()) {
+          case 'focus':
+            return `Focus · ${this.focus.remainingLabel()} left`;
+          case 'break':
+            return `Break · ${this.focus.remainingLabel()} left`;
+          case 'paused':
+            return `Paused · ${this.focus.remainingLabel()} left`;
+          default:
+            return 'Ready to focus';
+        }
+      case 'today':
+        return this.today.shelfStatus();
+      case 'scratchpad':
+        return this.scratchpad.preview();
+      case 'breaks':
+        if (this.breaks.paused()) return 'Paused';
+        if (this.breaks.due()) return `Break due · ${this.breaks.kindLabel()}`;
+        if (this.breaks.snoozed()) return `Snoozed · ${this.breaks.remainingLabel()}`;
+        return `Next break in ${this.breaks.remainingLabel()}`;
+      case 'week':
+        return this.week.shelfStatus();
+      case 'pinned':
+        return this.pinned.shelfStatus();
+      default:
+        return '';
+    }
+  }
+
+  private isChipId(id: string): id is ChipId {
+    return id === 'media' || id === 'agents' || id === 'focus' || id === 'breaks';
+  }
+
+  private isAddonPanelId(id: string): id is AddonPanelId {
+    return (
+      id === 'media' ||
+      id === 'agents' ||
+      id === 'focus' ||
+      id === 'today' ||
+      id === 'scratchpad' ||
+      id === 'breaks' ||
+      id === 'week' ||
+      id === 'pinned'
+    );
   }
 
   onDropdownVisible(visible: boolean) {

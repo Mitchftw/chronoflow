@@ -55,6 +55,7 @@ import { registerStoreHandlers } from "./handlers/store-handlers";
 import { registerTimerHandlers, broadcastTimerState, restoreRunningTimerFromDb } from "./handlers/timer-handlers";
 import { registerWindowHandlers } from "./handlers/window-handlers";
 import { registerIdleHandlers } from "./handlers/idle-handlers";
+import { registerNotificationHandlers } from "./handlers/notification-handlers";
 
 let mainWindow: BrowserWindow | null = null;
 let timerWindow: BrowserWindow | null = null;
@@ -1035,6 +1036,7 @@ app.whenReady().then(async () => {
   registerMediaHandlers(() => [timerWindow, mainWindow]);
   registerAgentsHandlers(() => [timerWindow]);
   registerIdleHandlers(() => mainWindow, () => timerWindow);
+  registerNotificationHandlers();
   registerUpdaterHandlers();
 
   createWindow();

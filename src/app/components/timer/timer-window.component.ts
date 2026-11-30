@@ -5,6 +5,7 @@ import { DatabaseService } from '../../services/database.service';
 import { IpcService } from '../../services/ipc.service';
 import { DraggableTimerComponent } from './draggable-timer.component';
 import { NotchTimerComponent } from './notch-timer.component';
+import { AccentService } from '../../droplets/accent.service';
 import { type SearchResult } from '../common/search-bar.component';
 
 @Component({
@@ -45,8 +46,12 @@ export class TimerWindowComponent implements OnInit, OnDestroy {
   protected db = inject(DatabaseService);
   private settings = inject(SettingsService);
   private ipc = inject(IpcService);
+  /** Instantiating the accent service here applies the active pack to both
+   *  timer windows (notch and draggable). */
+  private accent = inject(AccentService);
 
   private cleanup: (() => void) | null = null;
+  private settingsPoll: ReturnType<typeof setInterval> | null = null;
 
   timerMode = computed(() => {
     const urlMode = new URLSearchParams(window.location.search).get('mode') as 'draggable' | 'notch' | null;
@@ -60,6 +65,10 @@ export class TimerWindowComponent implements OnInit, OnDestroy {
     // Load local database issues and settings
     this.db.loadAll();
 
+    // Settings are loaded per window. Poll so accent and install changes made
+    // in the main window reach the draggable timer and notch without a hover.
+    this.settingsPoll = setInterval(() => void this.settings.load(), 3000);
+
     // Listen for timer state updates pushed from main process
     this.cleanup = this.ipc.onTimerWindowStateUpdate((state) => {
       // State updates are handled by timer.service.ts polling, but we stay synced
@@ -68,6 +77,10 @@ export class TimerWindowComponent implements OnInit, OnDestroy {
 
   ngOnDestroy(): void {
     this.cleanup?.();
+    if (this.settingsPoll !== null) {
+      clearInterval(this.settingsPoll);
+      this.settingsPoll = null;
+    }
   }
 
   async handleResultSelected(result: SearchResult): Promise<void> {

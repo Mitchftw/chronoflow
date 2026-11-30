@@ -71,6 +71,11 @@ export interface NavItem {
                   <path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
                 </svg>
               }
+              @case ('/marketplace') {
+                <svg class="size-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 6A2.25 2.25 0 016 3.75h2.25A2.25 2.25 0 0110.5 6v2.25a2.25 2.25 0 01-2.25 2.25H6a2.25 2.25 0 01-2.25-2.25V6zM3.75 15.75A2.25 2.25 0 016 13.5h2.25a2.25 2.25 0 012.25 2.25V18a2.25 2.25 0 01-2.25 2.25H6A2.25 2.25 0 013.75 18v-2.25zM13.5 6a2.25 2.25 0 012.25-2.25H18A2.25 2.25 0 0120.25 6v2.25A2.25 2.25 0 0118 10.5h-2.25a2.25 2.25 0 01-2.25-2.25V6zM13.5 15.75a2.25 2.25 0 012.25-2.25H18a2.25 2.25 0 012.25 2.25V18A2.25 2.25 0 0118 20.25h-2.25A2.25 2.25 0 0113.5 18v-2.25z" />
+                </svg>
+              }
               @case ('/vacation') {
                 <svg class="size-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                   <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 4.5h16.5v3.75H3.75V4.5zM3.75 9.75h16.5v9.75H3.75V9.75zM8.25 4.5v15M15.75 4.5v15M12 13.5h.008v.008H12v-.008z" />
@@ -80,6 +85,13 @@ export interface NavItem {
           </span>
           @if (!collapsed()) {
             <span class="truncate tracking-wide">{{ item.label }}</span>
+            @if (item.route === '/marketplace') {
+              <span
+                class="ml-auto inline-flex h-4 items-center rounded-md border border-primary/20 bg-primary/10 px-1 font-mono text-[7px] font-bold tracking-[0.1em] text-primary"
+              >NEW</span>
+            }
+          } @else if (item.route === '/marketplace') {
+            <span class="absolute right-2 top-2 size-1.5 rounded-full bg-primary"></span>
           }
         </a>
       }
@@ -167,6 +179,11 @@ export class SideNavComponent {
       route: '/vacation',
       label: 'Vacation',
       icon: `<svg class="size-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M3.75 4.5h16.5v3.75H3.75V4.5zM3.75 9.75h16.5v9.75H3.75V9.75zM8.25 4.5v15M15.75 4.5v15" /></svg>`,
+    },
+    {
+      route: '/marketplace',
+      label: 'Marketplace',
+      icon: `<svg class="size-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M3.75 6A2.25 2.25 0 016 3.75h2.25A2.25 2.25 0 0110.5 6v2.25a2.25 2.25 0 01-2.25 2.25H6a2.25 2.25 0 01-2.25-2.25V6zM3.75 15.75A2.25 2.25 0 016 13.5h2.25a2.25 2.25 0 012.25 2.25V18a2.25 2.25 0 01-2.25 2.25H6A2.25 2.25 0 013.75 18v-2.25zM13.5 6a2.25 2.25 0 012.25-2.25H18A2.25 2.25 0 0120.25 6v2.25A2.25 2.25 0 0118 10.5h-2.25a2.25 2.25 0 01-2.25-2.25V6zM13.5 15.75a2.25 2.25 0 012.25-2.25H18a2.25 2.25 0 012.25 2.25V18A2.25 2.25 0 0118 20.25h-2.25A2.25 2.25 0 0113.5 18v-2.25z" /></svg>`,
     },
   ]);
 }

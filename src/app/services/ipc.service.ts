@@ -41,6 +41,10 @@ export class IpcService {
     return window.electronAPI?.timerWindow;
   }
 
+  private get notifications() {
+    return window.electronAPI?.notifications;
+  }
+
   // ── App info ──
 
   /** Installed app version (e.g. "0.1.7"). Empty string when not in Electron. */
@@ -66,6 +70,23 @@ export class IpcService {
 
   async setSettings(key: string, value: unknown): Promise<void> {
     await this.store?.set(key, value);
+  }
+
+  /** Read a single value from the store namespace (runtime add-on state). */
+  async getSetting<T>(key: string): Promise<T | null> {
+    const value = await this.store?.get(key);
+    return (value ?? null) as T | null;
+  }
+
+  // ── Notifications (main process) ──
+
+  /** Show a native desktop notification. No-op outside Electron. */
+  async notify(options: { title: string; body: string }): Promise<void> {
+    try {
+      await this.notifications?.show(options);
+    } catch {
+      // Notifications are best-effort; a failed toast must not break a timer.
+    }
   }
 
   // ── Projects (store namespace) ──

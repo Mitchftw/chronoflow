@@ -15,6 +15,14 @@ export const routes: Routes = [
     title: 'Dashboard',
   },
   {
+    path: 'marketplace',
+    loadComponent: () =>
+      import('./pages/marketplace/marketplace.component').then(
+        (m) => m.MarketplaceComponent,
+      ),
+    title: 'Marketplace',
+  },
+  {
     path: 'issues',
     loadComponent: () =>
       import('./pages/issues/issues.component').then(

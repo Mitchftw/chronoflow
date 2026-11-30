@@ -233,6 +233,9 @@ declare global {
         setEnabled: (enabled: boolean) => Promise<{ success: boolean; state?: AgentsState }>;
         onState: (callback: (state: AgentsState) => void) => () => void;
       };
+      notifications: {
+        show: (options: { title: string; body: string }) => Promise<{ success: boolean; error?: string }>;
+      };
       updater: {
         checkForUpdates: () => Promise<IpcResponse>;
         quitAndInstall: () => Promise<IpcResponse>;
