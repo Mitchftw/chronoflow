@@ -1,7 +1,7 @@
 {
   "name": "chronoflow",
   "productName": "ChronoFlow",
-  "version": "0.1.28",
+  "version": "0.1.29",
   "description": "Todo app and time tracker with Jira integration",
   "main": "dist/electron/main.js",
   "scripts": {
@@ -101,7 +101,7 @@
       "releaseType": "draft"
     },
     "releaseInfo": {
-      "releaseNotes": "## ChronoFlow v0.1.28\n\n- Browse the Marketplace to install, reorder and configure notch add-ons.\n- Add a focus timer, daily and weekly summaries, a scratchpad, break reminders and pinned issues to the notch.\n- Choose an accent colour for the main window and notch."
+      "releaseNotes": "## ChronoFlow v0.1.29\n\n- Add recurring worklogs: weekly templates (e.g. parental leave every Friday) that fill themselves in when ChronoFlow starts.\n- Configure rules from the new Recurring page in the side navigation, with a preview of the next occurrence."
     }
   }
 }

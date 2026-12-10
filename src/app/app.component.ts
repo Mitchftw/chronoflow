@@ -18,6 +18,7 @@ import { IpcService } from './services/ipc.service';
 import { IdleDetectionService } from './services/idle-detection.service';
 import { TimerService } from './services/timer.service';
 import { DatabaseService } from './services/database.service';
+import { RecurringWorklogService } from './services/recurring-worklog.service';
 import { UpdateService } from './services/update.service';
 import { AccentService } from './droplets/accent.service';
 import { IdlePromptComponent } from './components/common/idle-prompt.component';
@@ -129,6 +130,7 @@ export class AppComponent implements OnDestroy {
   private idleDetection = inject(IdleDetectionService);
   private timerService = inject(TimerService);
   private db = inject(DatabaseService);
+  private recurringWorklogs = inject(RecurringWorklogService);
   private updateService = inject(UpdateService);
   /** Applying accents in the root component covers the main window and both
    *  timer windows, which all boot this component. */
@@ -227,6 +229,12 @@ export class AppComponent implements OnDestroy {
     } else {
       // Load issues and sync state on main window startup
       this.db.loadAll();
+
+      // Fill in this week's recurring worklogs (e.g. parental leave on
+      // Friday) now that data is loading — a no-op when no rules exist.
+      void this.recurringWorklogs.ensureCurrentWeek().catch((err) => {
+        console.error('Failed to materialise recurring worklogs', err);
+      });
 
       // Block page-level shortcuts behind modal overlays. Capture phase runs
       // before any bubble-phase HostListener on window/document.

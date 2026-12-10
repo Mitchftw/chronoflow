@@ -63,6 +63,14 @@ export const routes: Routes = [
     title: 'Timesheets',
   },
   {
+    path: 'recurring',
+    loadComponent: () =>
+      import('./pages/recurring/recurring.component').then(
+        (m) => m.RecurringComponent,
+      ),
+    title: 'Recurring',
+  },
+  {
     path: 'vacation',
     loadComponent: () =>
       import('./pages/vacation/vacation.component').then(

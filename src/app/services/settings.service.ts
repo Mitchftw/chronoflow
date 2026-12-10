@@ -1,5 +1,9 @@
 import { Injectable, inject, signal, computed, DestroyRef } from '@angular/core';
 import { IpcService } from './ipc.service';
+import {
+  normalizeRecurringWorklogs,
+  type RecurringWorklogRule,
+} from '../models/recurring-worklog';
 
 export type ThemePreference = 'light' | 'dark' | 'system';
 export type TimerMode = 'draggable' | 'notch';
@@ -27,6 +31,10 @@ export interface AppSettings {
   /** Optional remembered Jira key (e.g. `VERL-12`) that prefills the issue
    *  picker on /vacation. Null = no remembered ticket (user picks each time). */
   defaultVacationIssueKey: string | null;
+  /** Weekly recurring-worklog templates (e.g. parental leave every Friday),
+   *  materialised into time entries by RecurringWorklogService. Managed from
+   *  the /recurring page; stored here alongside the other user preferences. */
+  recurringWorklogs: RecurringWorklogRule[];
   /** Installed droplet map (id → installed). True = installed, including
    *  add-ons that are installed but hidden from the notch. Missing = default. */
   droplets: Record<string, boolean>;
@@ -57,6 +65,7 @@ export function createDefaultSettings(): AppSettings {
     defaultVacationHours: 8,
     dailyGoalHours: 8,
     defaultVacationIssueKey: null,
+    recurringWorklogs: [],
     droplets: {},
     dropletEnabled: {},
     dropletOrder: [],
@@ -161,6 +170,8 @@ export function mergeStoredSettings(
       vacationKey === null || typeof vacationKey === 'string'
         ? vacationKey
         : base.defaultVacationIssueKey,
+    // Older settings objects predate recurring worklogs and simply get [].
+    recurringWorklogs: normalizeRecurringWorklogs(source['recurringWorklogs']),
     droplets,
     dropletEnabled,
     dropletOrder: stringArray(source['dropletOrder']),
